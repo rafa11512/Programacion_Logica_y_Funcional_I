@@ -2,17 +2,6 @@
 
 **Profesor**: Eduardo Alcaraz
 
-- hechos básicos
-- predicados mitológicos (hechos por el propio lenguaje)
-- + base de conocimientos
-- predicados
-conociimento inferido
-- regla, con los hechos de arriba
-- generar mas contexto del tema.
-2. 
-- mas reglas, conocimiento
-- predicados mitologicos
-
 ---
 
 ## Ejercicio 1. 
@@ -74,26 +63,26 @@ Además podemos aportar el siguiente conocimiento inferido
 
 * **Ejemplos de Consulta**
 ```prolog
-% 1.
+% 1.¿Podemos conocer qué dolencia tiene Pedro? ¿Y María?
 ?- padece(pedro, X).
 ?- padece(maria, X).
 
-% 2.
+% 2.¿Quién padece gripe?
 ?- padece(X, gripe).
 
-% 3.
+% 3.¿Qué síntomas tiene Pedro?
 ?- tiene_sintoma(pedro, X).
 
-% 4.
+% 4.¿Quién padece diarrea?
 ?- tiene_sintoma(X, diarrea).
 
-% 5.
+% 5.¿Y quién está cansado?
 ?- tiene_sintoma(X, cansancio).
 
-% 6.
+% 6.¿Hay algún fármaco que alivie a Pedro?
 ?- debe_tomar(pedro, X).
 
-% 7.
+% 7.¿Hay algún síntoma que compartan Juan y María?
 ?- sintoma_compartido(juan, maria, X).
 ```
 
@@ -101,6 +90,8 @@ Además podemos aportar el siguiente conocimiento inferido
 
 * **Codigo de Ejercicio 1:**
 ```prolog
+:- use_module(library(apply)).
+
 % ====================== BASE DE CONOCIMIENTO ======================
 % Padecimientos ------------------------------
 padece(pedro, hepatitis).
@@ -199,8 +190,9 @@ recetas_activas(Recetas) :-
 filtrar_alto_riesgo(Lista, Riesgo) :-
     include(paciente_riesgo_alto, Lista, Riesgo).
 
+etiqueta_receta(Persona-Farmaco, Etiqueta) :-
+    atomic_list_concat([Persona, ' -> ', Farmaco], Etiqueta).
 ```
-
 
 
 
@@ -237,26 +229,83 @@ También disponemos del siguiente conocimiento indirecto:
 
 Generar los hechos en prolog que puedan contestar las preguntas:
 ```prolog
-% 1.
+% 1.¿Qué noble es un rufián?
+?- noble(X), rufian(X).
 
-% 2.
+% 2. ¿Quién es susceptible de ser raptada por Romeo?
+% aqui da false porque Romeo desea a Julieta, pero no es rufian
+?- rapta(romeo, X).
 
-% 3.
+% 3.¿Quién puede raptar a Julieta?
+?- rapta(X, julieta).
 
-% 4.
+% 4.¿Quién rapta a quién?
+?- rapta(X, Y).
 
-% 5.
+% 5.¿A quién desea Bartolo?
+?- desea(bartolo, X).
 
-% 6.
+% 6.¿Y Romeo?
+?- desea(romeo, X).
 
-% 7.
+% 7.¿Cuál hermosa dama es deseada por Bartolo?.
+?- dama(X), hermosa(X), desea(bartolo, X).
 ```
 
 <img src="./imagenes/ejercicio2.png" width="500">
 
 
+* Debe haber una regla para que lo shombres no se deseen entre si y no sea raro jajaja
+    * Por lo tanto definiremos: A benvolio y teobaldo como nobles y ademas que la regla desea/2 exiga una dama(Dama)
+
+
 * **Codigo de Ejercicio 2:**
+
 ```prolog
+% da error, si no se incluye la libreria apply
+:- use_module(library(apply)).
+
+% ====================== BASE DE CONOCIMIENTO ======================
+% Rufianes
+rufian(bertoldo).
+rufian(bartolo).
+
+% Nobles
+noble(bertoldo).
+noble(romeo).
+
+% Plebeyos
+plebeyo(bartolo).
+
+% Damas
+dama(gertrudis).
+dama(julieta).
+
+% Hermosa
+hermosa(julieta).
+
+% ====================== INFERENCIAS: REGLAS LOGICAS ======================
+% 1. Los plebeyos desean a cualquier dama
+desea(Plebeyos, Damas) :-
+    plebeyo(Plebeyos),
+    dama(Damas).
+
+% 2. Los nobles desean a cualquier dama pero solo si es hermosa
+desea(Nobles, Damas) :-
+    noble(Nobles),
+    dama(Damas),
+    hermosa(Damas).
+
+% 3. Los rufianes raptan a cualquier dama que deseen
+rapta(Rufianes, Damas) :-
+    rufian(Rufianes),
+    desea(Rufianes, Damas).
+
+% es noble y es rufian
+noble_rufian(Persona) :-
+    noble(Persona), rufian(Persona).
+
+% ====================== PREDICADOS MITOLOGICOS ======================
 
 ```
 

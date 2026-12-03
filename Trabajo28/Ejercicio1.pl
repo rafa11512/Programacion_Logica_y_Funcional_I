@@ -1,3 +1,5 @@
+:- use_module(library(apply)).
+
 % ====================== BASE DE CONOCIMIENTO ======================
 % Padecimientos ------------------------------
 padece(pedro, hepatitis).
@@ -95,3 +97,6 @@ recetas_activas(Recetas) :-
 %filtrar pacientes por nivel de riesgo de una lista con "include/3"
 filtrar_alto_riesgo(Lista, Riesgo) :-
     include(paciente_riesgo_alto, Lista, Riesgo).
+
+etiqueta_receta(Persona-Farmaco, Etiqueta) :-
+    atomic_list_concat([Persona, ' -> ', Farmaco], Etiqueta).
