@@ -25,7 +25,6 @@ eliza:-	writeln('===============================================================
 	readln(Input), %lee la primera entrada del usuario
 	eliza(Input),!.
 
-
 % Condiciones de salida
 eliza(Input) :- (Input == ['Adios'] ; Input == ['Adios', '.'] ; Input == [adios] ; Input == [adios, '.']),
 	writeln('Adios. Espero haberte ayudado. Cuidate mucho.'), !.
@@ -55,11 +54,8 @@ escribir_respuesta([H|T]) :- write(H), write(' '), escribir_respuesta(T).
 
 
 
-
-
-
-
 % 1. TEMPLATES
+% template(Stim, Respuesta, IndStim)
 %==============================================================================================================================================
 ayuda_texto([
 	'------------------- Guia de uso de Eliza (Sistema Experto Medico) -------------------', '\n',
@@ -137,11 +133,11 @@ template(['?'], R, []) :- ayuda_texto(R).
 % ---------------- TEMPLATES DEL SISTEMA EXPERTO MEDICO ----------------
 % Listado general de enfermedades
 template([que, enfermedades, conoces, _],
-	['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
+['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
 template([que, enfermedades, conoces],
-	['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
+['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
 template([enfermedades],
-	['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
+['Actualmente estoy entrenada para diagnosticar e informar sobre:', '\n', '1. Coronavirus (COVID-19)', '\n', '2. Fiebre Tifoidea'], []).
 
 % Definicion corta de cada enfermedad (que es ...)
 template([cuentame, sobre, la, fiebre, tifoidea], [flagInfoEnfermedadExacto, tifoidea], []).
@@ -407,15 +403,6 @@ template([s(_), es, s(_), de, s(_)], [flagFamEs], [0, 2, 4]).
 template(_, ['No entendi muy bien tu consulta.', '\n', 'Escribe "ayuda" para ver la lista de comandos disponibles.'], []).
 
 %==============================================================================================================================================
-
-
-
-
-
-
-
-
-
 
 
 
@@ -743,9 +730,6 @@ cunado(X, Y) :- cunada_de(X, Y).
 
 
 
-
-
-
 % 3. PREDICADOS DE CONSULTA MEDICA Y DIAGNOSTICO
 %==============================================================================================================================================
 % Consulta de definicion breve de enfermedad (que es ...)
@@ -772,11 +756,11 @@ orientar_enfermedad(Entrada, ['Solo cuento con informacion clinica para Coronavi
 
 % Consulta dinamica de sintomas
 consultar_sintomas(Entrada, R) :-
-	normalizar_enfermedad(Entrada, Enf),
-	nombre_bonito(Enf, Nombre),
-	findall(S, sintoma_de(Enf, S), Lista),
-	formatear_lista(Lista, TextoLista),
-	R = ['Sintomas principales de', Nombre, ':', '\n', TextoLista], !.
+	normalizar_enfermedad(Entrada, Enf), %normalizar_enfermedad(coronavirus, Enf) → Enf = coronavirus
+	nombre_bonito(Enf, Nombre), %nombre_bonito(coronavirus, Nombre) → Nombre = 'Coronavirus (COVID-19)'
+	findall(S, sintoma_de(Enf, S), Lista), %findall(S, sintoma_de(coronavirus, S), Lista) → junta los 21 sintomas [fiebre, tos_seca, cansancio, …]
+	formatear_lista(Lista, TextoLista), %formatear_lista(Lista, TextoLista) → une todo con comas
+	R = ['Sintomas principales de', Nombre, ':', '\n', TextoLista], !. %Devuelve R = ['Sintomas principales de', 'Coronavirus (COVID-19)', ':', '\n', TextoLista]
 consultar_sintomas(Entrada, ['No tengo informacion registrada sobre la enfermedad:', Entrada]).
 
 % Consulta dinamica de prevencion
@@ -856,7 +840,7 @@ porcentaje_sintomas(Coincidencias, Enf, Pct) :-
 	findall(S, sintoma_de(Enf, S), Todos),
 	length(Todos, Total),
 	Total > 0,
-	Pct is round((Coincidencias * 100) / Total).
+	Pct is round((Coincidencias * 100) / Total). % Para coronavirus: encuentra los 3 en sintoma_de → C_Covid = 3
 
 % Busqueda inversa: dado 1 sintoma (o nombre de enfermedad en "tengo [enfermedad]")
 buscar_por_sintoma(Sintoma, R) :-
@@ -898,8 +882,9 @@ buscar_dos_sintomas(S1, S2, R) :-
 
 % Busqueda inversa con 3 o mas sintomas simultaneos
 buscar_tres_sintomas(S1, S2, S3, R) :-
-	coincidencias_sintomas([S1, S2, S3], coronavirus, C_Covid),
-	coincidencias_sintomas([S1, S2, S3], tifoidea, C_Tif),
+	%coincidencias_sintomas([fiebre, tos_seca, cansancio], …)
+	coincidencias_sintomas([S1, S2, S3], coronavirus, C_Covid), % Para coronavirus: encuentra los 3 en sintoma_de → C_Covid = 3
+	coincidencias_sintomas([S1, S2, S3], tifoidea, C_Tif), % Para tifoidea: solo encuentra fiebre → C_Tif = 1
 	porcentaje_sintomas(C_Covid, coronavirus, Pct_Covid),
 	porcentaje_sintomas(C_Tif, tifoidea, Pct_Tif),
 	( (C_Covid > 0 ; C_Tif > 0) ->
@@ -1081,9 +1066,12 @@ relacion_familiar('cuñados', X, Y) :- cunado(X, Y).
 relacion_familiar('cuñadas', X, Y) :- cunada_de(X, Y).
 
 % Consulta abierta: quien es [Relacion] de [Persona]
-consultar_familia(Rel, Persona, R) :-
-	findall(X, relacion_familiar(Rel, X, Persona), ListaDup),
+consultar_familia(Rel, Persona, R) :- %consultar_familia(hermano, angel, R)
+	findall(X, relacion_familiar(Rel, X, Persona), ListaDup), %relacion_familiar(hermano, X, angel) → llama a hermano_de(X, angel)
+	%hermano_de(X, angel) comprueba hombre(X) y hermanos(X, angel) (comparten progenitor y X \= angel) .
 	sort(ListaDup, Lista),
+    % Cómo comparten mamá (sandra) y papá (rafael_padre), findall encuentra [rafael_hijo, antonio_hermano, rafael_hijo, antonio_hermano] .
+    % sort elimina duplicados y ordena: [antonio_hermano, rafael_hijo] .
 	Lista \= [],
 	formatear_lista(Lista, Texto),
 	R = ['El/la/los', Rel, 'de', Persona, 'en el arbol familiar:', Texto], !.
@@ -1107,22 +1095,19 @@ verificar_familia(X, Rel, Y, ['No,', X, 'no es', Rel, 'de', Y, 'segun el arbol f
 
 
 
-
-
-
-
 % 4. MOTOR DE EMPAREJAMIENTO Y SUSTITUCION (match y replace0)
 %==============================================================================================================================================
+% match(Stim, Input).
 match([], []).
 match([], _) :- true.
 
 match([S|Stim], [I|Input]) :-
-	atom(S),
+	atom(S), %Si S es atomo
 	S == I,
 	match(Stim, Input), !.
 
 match([S|Stim], [_|Input]) :-
-	\+atom(S),
+	\+atom(S), % Si S no es atomo (s(_) o _)
 	match(Stim, Input), !.
 %==============================================================================
 
@@ -1139,13 +1124,15 @@ replace0([], _, _, [flagMedicamentoExacto, Enf], R) :- !, consultar_medicamentos
 replace0([], _, _, [flagRiesgoExacto, Enf], R) :- !, consultar_riesgo(Enf, R).
 replace0([], _, _, [flagBuscarSintomaExacto, Sintoma], R) :- !, buscar_por_sintoma(Sintoma, R).
 
-% Caso base sin flag
-replace0([], _, _, Resp, R) :- append(Resp, [], R), !.
+% Caso base sin flag ni indices: devuelve Resp tal cual
+replace0([], _, _, Resp, R) :- append(Resp, [], R), !. %append(['De nada, para eso estoy.'], [], R
 
-% Flags medicos con 1 argumento
+% Flags medicos con 1 argumento/indice
 replace0([I|_], Input, _, [flagDiagEnfermedad], R) :- !, nth0(I, Input, Atom), diagnosticar_especifico(Atom, R).
 replace0([I|_], Input, _, [flagInfoEnfermedad], R) :- !, nth0(I, Input, Atom), consultar_info_enfermedad(Atom, R).
 replace0([I|_], Input, _, [flagTengoEnfermedad], R) :- !, nth0(I, Input, Atom), orientar_enfermedad(Atom, R).
+% I = 2, así que nth0(2, [sintomas, de, coronavirus], Atom) extrae Atom = coronavirus .
+% Llama a consultar_sintomas(coronavirus, R) .
 replace0([I|_], Input, _, [flagSintomas], R) :- !, nth0(I, Input, Atom), consultar_sintomas(Atom, R).
 replace0([I|_], Input, _, [flagPrevencion], R) :- !, nth0(I, Input, Atom), consultar_prevencion(Atom, R).
 replace0([I|_], Input, _, [flagTratamiento], R) :- !, nth0(I, Input, Atom), consultar_tratamiento(Atom, R).
@@ -1155,25 +1142,25 @@ replace0([I|_], Input, _, [flagRiesgo], R) :- !, nth0(I, Input, Atom), consultar
 replace0([I|_], Input, _, [flagBuscarSintoma], R) :- !, nth0(I, Input, Atom), buscar_por_sintoma(Atom, R).
 replace0([I|_], Input, _, [flagTemperatura], R) :- !, nth0(I, Input, Atom), evaluar_temperatura(Atom, R).
 
-% Flag medico con 2 sintomas
+% Flag medico con 2 sintomas/indices
 replace0([I1, I2|_], Input, _, [flagDosSintomas], R) :- !,
 	nth0(I1, Input, S1),
 	nth0(I2, Input, S2),
 	buscar_dos_sintomas(S1, S2, R).
 
-% Flag medico con 3 sintomas
+% Flag medico con 3 sintomas/indices
 replace0([I1, I2, I3|_], Input, _, [flagTresSintomas], R) :- !,
-	nth0(I1, Input, S1),
-	nth0(I2, Input, S2),
-	nth0(I3, Input, S3),
+	nth0(I1, Input, S1), % nth0(1, Input, S1) → S1 = fiebre
+	nth0(I2, Input, S2), % nth0(3, Input, S2) → S2 = tos_seca
+	nth0(I3, Input, S3), % nth0(5, Input, S3) → S3 = cansancio
 	buscar_tres_sintomas(S1, S2, S3, R).
-
+% I es el indice de la palabra en Input, S1, S2, S3 son los sintomas
 
 %==============================================================================
 % Flags del Arbol Familiar (consulta abierta y verificacion si/no)
 replace0([I1, I2|_], Input, _, [flagFamQuien], R) :- !,
-	nth0(I1, Input, Rel),
-	nth0(I2, Input, Persona),
+	nth0(I1, Input, Rel),  % nth0(2, Input, Rel) → Rel = hermano
+	nth0(I2, Input, Persona),  % nth0(4, Input, Persona) → Persona = angel
 	consultar_familia(Rel, Persona, R).
 
 replace0([I1, I2, I3|_], Input, _, [flagFamEs], R) :- !,
@@ -1186,9 +1173,11 @@ replace0([I1, I2, I3|_], Input, _, [flagFamEs], R) :- !,
 
 % Sustitucion posicional generica (0, 1, ...)
 replace0([I|Index], Input, N, Resp, R) :-
-	length(Index, M), M =:= 0,
-	nth0(I, Input, Atom),
-	select(N, Resp, Atom, R1), append(R1, [], R), !.
+	length(Index, M), M =:= 0, %cuando ya no hay mas indices en adelante en INput
+	nth0(I, Input, Atom), %nth0(4, [hola, mi, nombre, es, rafael], Atom) → Atom = rafael .
+	select(N, Resp, Atom, R1), append(R1, [], R), !. 
+	%select(0, ['Hola', 0, ', en que te puedo ayudar hoy?'], rafael, R1)
+	% → reemplaza el marcador 0 por rafael: R = ['Hola', rafael, ', en que te puedo ayudar hoy?'].
 
 replace0([I|Index], Input, N, Resp, R) :-
 	nth0(I, Input, Atom),

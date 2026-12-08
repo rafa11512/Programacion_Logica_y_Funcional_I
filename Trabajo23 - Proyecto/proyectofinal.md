@@ -140,22 +140,20 @@ Para no duplicar reglas en `replace0/5` por cada tipo de parentesco, se creo el 
 
 ## 4. Desarrollo de akinator.pl (Akinator Call of Duty Zombies)
 
-El programa `akinator.pl` replica la estructura modular de `eliza.pl` en tres bloques: ciclo principal (`akinator/0`, `iniciar_akinator/0`), base de conocimientos (`personaje/6`) y motor recursivo de deduccion (`adivinar/6`).
+El programa `akinator.pl` (144 lineas) replica la estructura modular de `eliza.pl` usando unicamente Prolog basico (`findall`, `sort`, `write`/`writeln`, `readln`, `==`, `\=`, `!`, `fail` y recursion) en tres bloques: ciclo principal (`akinator/0`, `iniciar_akinator/0`), base de conocimientos (`personaje/6`) y motor recursivo de deduccion (`adivinar/6`).
 
-### 4.1 Base de Conocimientos y Consultas Directas
+### 4.1 Base de Conocimientos
 
-Los personajes se representan mediante 36 hechos `personaje(Nombre, Juego, Faccion, Genero, Nacionalidad, Rol)` (12 de `black_ops_1`, 12 de `black_ops_2` y 12 de `black_ops_3`), que corresponden a 28 personajes unicos de la saga.
-
-- **Consultas directas:** `buscar_personaje/6`, `personajes_por_juego/2`, `personajes_por_faccion/2`, `personajes_por_genero/2` y `personajes_por_nacionalidad/2` utilizan `setof/3` para listar resultados ordenados y sin duplicados.
-- **Recorrido completo:** `recorrer_arbol/0` (`recorrer_juegos/1` y `recorrer_facciones/2`) imprime la jerarquia completa Juego -> Faccion -> Personajes usando `forall/2`.
+Los personajes se representan mediante 36 hechos `personaje(Nombre, Juego, Faccion, Genero, Nacionalidad, Rol)` (12 de `black_ops_1`, 12 de `black_ops_2` y 12 de `black_ops_3`), que corresponden a 28 personajes unicos de la saga (Primis y Ultimis aparecen en dos entregas).
 
 ### 4.2 Motor Recursivo y Backtracking (`si` / `no`)
 
-Al ejecutar `akinator.`, el sistema llama a `adivinar([juego, faccion, genero, nacionalidad, rol], _, _, _, _, _)` dentro de `iniciar_akinator/0` y lee respuestas binarias (`si`/`no`, sin punto final) con `leer_si_no/2`:
+Al ejecutar `akinator.`, `iniciar_akinator/0` consta de dos clausulas simples: la primera llama a `adivinar([juego, faccion, genero, nacionalidad, rol], _, _, _, _, _)` y corta con `!` al acertar; la segunda muestra `No se cual personaje es. Se agotaron las opciones.` si fallan todas las ramas. Las respuestas (`si`/`s`, `no`/`n`, sin punto final) se leen con `leer_si_no/1` y `validar_respuesta/2`:
 
-1. **Filtrado y poda (`adivinar/6`):** en cada nivel reune los candidatos vigentes con `findall/3` + `sort/2`. Si queda 1 solo candidato (`Candidatos = [Unico]`), pasa directo a `confirmar_personaje/1`; si todas las opciones de un nivel son iguales (`Opciones = [Unica]`), avanza sin preguntar.
-2. **Seleccion por nivel (`elegir_opcion/3`):** pregunta una por una las opciones del nivel (`formatear_pregunta/3`). Si el usuario responde `no`, avanza a la siguiente opcion; si responde `si`, desciende por esa rama y deja un punto de eleccion.
-3. **Confirmacion, corte y backtracking (`confirmar_personaje/1`):** si acierta (`si`), el condicional `->` en `iniciar_akinator/0` y el corte (`!`) terminan la ejecucion; si responde `no`, ejecuta `fail` para hacer backtracking automatico a la siguiente opcion pendiente del nivel anterior. Si se agotan todas las ramas, muestra `No se cual personaje es. Se agotaron las opciones.`.
+1. **Filtrado y poda (`adivinar/6` y `resolver_nivel/7`):** en cada nivel reune los candidatos vigentes con `findall/3` + `sort/2` (verificando `Candidatos \= []`). Si solo queda 1 candidato (`[Unico]`), pasa directo a `confirmar_personaje/1`.
+2. **Salto automatico de atributos obvios (`elegir_y_avanzar/7`):** si todos los candidatos del grupo comparten la misma opcion en ese nivel (`[Unica]`), avanza sin preguntar; si hay varias opciones (`[Opc1, Opc2|Mas]`), llama a `elegir_opcion/3`.
+3. **Seleccion por nivel (`elegir_opcion/3` y `mostrar_pregunta/2`):** pregunta cada opcion con `write/1`. Si el usuario responde `no`, avanza a la siguiente opcion; si responde `si`, unifica `valor_nivel/7`, deja un punto de eleccion para backtracking y baja de nivel.
+4. **Confirmacion, corte y backtracking (`confirmar_personaje/1` y `procesar_confirmacion/2`):** si acierta (`si`), imprime el personaje y corta (`!`); si responde `no`, `procesar_confirmacion(no, _)` ejecuta `fail` para hacer backtracking automatico a la siguiente opcion pendiente del nivel previo.
 
 ---
 
@@ -212,18 +210,18 @@ swipl -s akinator.pl
 Ejemplo real con backtracking (`richard_nixon` rechazado -> `robert_mcnamara`):
 
 ```text
-Tu personaje aparece en black ops 1? (si/no): si
-Pertenece a la faccion actores cotd? (si/no): no
-Pertenece a la faccion equipo five? (si/no): si
+Tu personaje aparece en black_ops_1? (si/no): si
+Pertenece a la faccion actores_cotd? (si/no): no
+Pertenece a la faccion equipo_five? (si/no): si
 Su nacionalidad es cubano? (si/no): no
 Su nacionalidad es estadounidense? (si/no): si
-Su rol o rasgo es: expresidente paranoico? (si/no): si
+Su rol o rasgo es expresidente_paranoico? (si/no): si
 >>> Tu personaje es richard_nixon? (si/no): no
 Entendido, me regreso a probar las siguientes opciones...
-Su rol o rasgo es: presidente de los estados unidos? (si/no): no
-Su rol o rasgo es: secretario de defensa? (si/no): si
+Su rol o rasgo es presidente_de_los_estados_unidos? (si/no): no
+Su rol o rasgo es secretario_de_defensa? (si/no): si
 >>> Tu personaje es robert_mcnamara? (si/no): si
-Genial! Adivine tu personaje: robert_mcnamara.
+Genial! Adivine tu personaje: robert_mcnamara
 ```
 
 
