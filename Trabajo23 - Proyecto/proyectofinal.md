@@ -1,88 +1,193 @@
-# Sistema Experto Medico de Enfermedades con Eliza en Prolog
+# Proyecto Final - Sistema Experto Medico y Arbol Familiar con Eliza en Prolog
 
-## Requisitos del Proyecto
+## 1. Datos Generales del Proyecto
 
-- **Enfermedades cubiertas:**
-  - Coronavirus (COVID-19)
-  - Fiebre Tifoidea
+**Materia**: Programacion Logica y Funcional 
+**Alumno**: Rafael Piedra Sanchez 
 
-- **Funciones del Sistema Experto:**
-  - Diagnosticar la enfermedad (cuestionario interactivo general, diagnostico por enfermedad especifica y busqueda inversa por sintomas).
-  - Consultar sintomas.
-  - Consultar medidas de prevencion.
-  - Consultar tratamiento y cuidados.
-  - Evaluar signos vitales clave (temperatura corporal).
+### Objetivo General
 
-- **Integracion con Eliza y Busqueda de Hechos:**
-  - Mantener una estructura de *Eliza pequeño* (motor `match/2` + `replace0/5` + `template/3`).
-  - Ampliar la base de conocimientos de Eliza con hechos y reglas médicas buscables mediante banderas (`flags`).
-
-*(Nota: la integracion externa con RAG + LLM pequeño queda pendiente como extensión futura fuera de esta version en Prolog).*
-
-
-
+Desarrollar un sistema conversacional en Prolog basado en el modelo clasico de Eliza, ampliado con una base de conocimientos real para funcionar como sistema experto medico de orientacion sobre Coronavirus y Fiebre Tifoidea, e integrado con un arbol genealogico capaz de resolver consultas de parentesco familiar en lenguaje natural.
 
 ---
 
-## Arquitectura del Sistema en `eliza.pl`
+## 2. Introduccion
 
-A diferencia de un Eliza tradicional que solo responde frases estáticas, aquí `eliza.pl` conecta los patrones conversacionales (`template/3`) con **hechos reales de Prolog** a traves de banderas en `replace0/5`:
+### 2.1 El Chatbot Eliza
+
+Eliza fue uno de los primeros programas de procesamiento de lenguaje natural, desarrollado entre 1964 y 1966 por Joseph Weizenbaum en el MIT. Su funcionamiento se apoya en el reconocimiento de patrones de entrada y la sustitucion por plantillas predefinidas. En lugar de comprender el significado profundo del texto, Eliza busca coincidencias entre lo que escribe el usuario y una lista de reglas llamadas templates, extrayendo palabras clave para construir una respuesta coherente.
+
+En Prolog, este mecanismo se implementa de forma natural mediante tres elementos:
+
+1. `template/3`: define la estructura de la frase esperada, la respuesta a generar y las posiciones de las palabras que se deben capturar.
+2. `match/2`: recorre la entrada del usuario y verifica si coincide con el patron del template, usando comodines como `s(_)` para aceptar palabras variables.
+3. `replace0/5`: toma la respuesta base, inserta las palabras capturadas o activa una bandera especial para ejecutar reglas logicas en la base de conocimientos.
+
+### 2.2 Sistemas Expertos Basados en Reglas
+
+Un sistema experto es un programa de inteligencia artificial disenado para emular el razonamiento de un especialista humano en un dominio concreto, como la medicina. Se compone principalmente de dos partes:
+
+- **Base de conocimientos:** almacena los hechos comprobados del dominio, por ejemplo que sintomas pertenecen a una enfermedad, que especialistas la atienden o que medicamentos se emplean.
+- **Motor de inferencia:** conjunto de reglas logicas que deducen nueva informacion a partir de los hechos, comparan coincidencias de sintomas, evaluan signos vitales o aplican cuestionarios ponderados para llegar a una conclusion.
+
+---
+
+## 3. Desarrollo de eliza.pl (Eliza Medico y Arbol Familiar)
+
+El programa `eliza.pl` une la interfaz conversacional de Eliza con dos modulos de conocimiento independientes dentro de un mismo flujo de ejecucion en SWI-Prolog.
+
+### 3.1 Ciclo Principal y Flujo de Ejecucion
+
+Al ejecutar `eliza.`, el programa muestra la pantalla de bienvenida y entra en un ciclo recursivo controlado por `eliza/1`:
 
 ```text
-Entrada del usuario ("sintomas de coronavirus" / "tengo fiebre")
-         │
-         ▼
-   template/3 + match/2    ---> Reconoce la intención y extrae argumentos con s(_)
-         │
-         ▼
-      replace0/5           ---> Detecta el flag (ej. flagSintomas, flagDiagnostico)
-         │
-         ▼
-  Consulta a Prolog        ---> Busca en sintoma_de/2, prevencion_de/2, tratamiento_de/2
-     (findall / reglas)         y riesgo_de/2
-         │
-         ▼
-  escribir_respuesta/1     ---> Imprime la respuesta formateada en consola
+Entrada del usuario (readln -> lista de atomos en minusculas)
+         |
+         v
+   eliza(Input) ----------> Si escribe adios o Adios -> termina sesion
+         |
+         v
+ normalizar_sintomas_entrada/2 -> Convierte sintomas compuestos a atomos
+         |
+         v
+   template/3 + match/2 --> Busca el primer patron que coincida de arriba a abajo
+         |
+         v
+     replace0/5 ----------> Sustituye indices o ejecuta bandera (flag)
+         |
+         +--> Banderas medicas: consulta hechos, temperatura o diagnostico
+         +--> Banderas familiares: consulta o verifica parentesco
+         |
+         v
+  escribir_respuesta/1 ---> Imprime el texto limpio respetando saltos de linea
 ```
 
+Se agrego el predicado auxiliar `escribir_respuesta/1` para imprimir cada elemento de la lista separado por espacios e interpretar `\n` como salto de linea, evitando que Prolog muestre las respuestas entre corchetes y comas.
 
-
-
-
-
-### Componentes implementados en `eliza.pl`
-
-1. **Base de Conocimiento Medica:**
-   - `sintoma_de(Enfermedad, Sintoma)`
-   - `prevencion_de(Enfermedad, Medida)`
-   - `tratamiento_de(Enfermedad, Tratamiento)`
-   - `riesgo_de(Enfermedad, Factor)`
-   - `normalizar_enfermedad/2` (acepta sinonimos como `covid`, `covid19`, `tifoidea`, `fiebre_tifoidea` y frases de dos palabras como `fiebre tifoidea`).
-2. **Modulo de Diagnostico (3 modalidades):**
-   - **Diagnostico interactivo completo (`diagnosticar`):** Realiza 6 preguntas `si`/`no` sobre sintomas respiratorios, digestivos, contacto previo y consumo de agua/alimentos, calcula puntaje para COVID-19 vs. Fiebre Tifoidea y emite el veredicto y recomendación.
-   - **Diagnostico dirigido (`diagnosticar coronavirus` / `diagnosticar fiebre tifoidea`):** Evalua los 3 criterios principales de la enfermedad solicitada.
-   - **Busqueda inversa por sintomas (`tengo fiebre`, `tengo dolor abdominal`, `tengo fiebre y tos_seca`):** Encuentra qué enfermedad(es) de la base comparten uno o dos sintomas ingresados.
-3. **Evaluacion de Signos Vitales:**
-   - `mi temperatura es [valor]` $\rightarrow$ clasifica temperatura (Normal, Febrícula, Fiebre leve, moderada o alta).
+En el bloque de conversacion general (`template/3`), ademas de saludos y captura de nombre (`hola mi nombre es ...`), se incluyeron respuestas de orientacion y empatia medica para frases como `estoy preocupado`, `estoy mejor`, `ya me siento bien`, `no quiero ir al medico`, `no entiendo`, `estas segura`, `explicame mejor` y `puedes repetir`.
 
 ---
 
+### 3.2 Submodulo Medico (Coronavirus y Fiebre Tifoidea)
 
+#### Base de Conocimientos Clinica
 
+Las dos enfermedades principales se declaran con `enfermedad(coronavirus)` y `enfermedad(tifoidea)`. Para evitar errores cuando el usuario escribe variantes o sinonimos, se usa `normalizar_enfermedad/2` (acepta `covid`, `covid19`, `covid_19`, `sars`, `tifoidea` y `fiebre_tifoidea`) junto con `nombre_bonito/2`.
 
+Los hechos clinicos estan organizados en seis relaciones principales:
 
-## Comandos y Consultas Disponibles
+| Predicado | Proposito | Ejemplos incluidos |
+| :--- | :--- | :--- |
+| `sintoma_de/2` | Relaciona enfermedad con sintoma | Coronavirus: fiebre, tos_seca, cansancio, perdida_olfato, perdida_gusto, dificultad_respiratoria. Fiebre Tifoidea: fiebre_alta, dolor_abdominal, manchas_rosadas, diarrea, debilidad. |
+| `especialista_de/2` | Indica que medico atiende el cuadro | Coronavirus: Neumologo, Infectologo, Medico Internista. Tifoidea: Gastroenterologo, Infectologo, Medico Internista o General. |
+| `medicamento_de/2` | Lista farmacos y soporte sugerido | Coronavirus: Paracetamol, suero oral, antivirales bajo receta. Tifoidea: antibioticos especificos bajo receta, Paracetamol, rehidratacion oral. |
+| `riesgo_de/2` | Factores de riesgo y poblacion vulnerable | Adultos mayores, comorbilidades, agua sin purificar, alimentos sin higiene. |
+| `prevencion_de/2` | Medidas preventivas | Lavado de manos, cubrebocas, ventilacion, agua hervida o clorada, desinfeccion de alimentos. |
+| `tratamiento_de/2` | Cuidados generales del paciente | Reposo, aislamiento, hidratacion constante, dieta blanda y atencion medica oportuna. |
 
-| Categoría | Ejemplos de consulta en minusculas |
-|:----------|:-------------------------------------|
-| Ayuda y listado | `ayuda`, `que enfermedades conoces` |
-| Sintomas | `sintomas de coronavirus`, `sintomas de fiebre tifoidea`, `cuales son los sintomas de covid` |
-| Prevención | `prevencion de coronavirus`, `como prevenir la fiebre tifoidea` |
-| Tratamiento | `tratamiento de coronavirus`, `como tratar la fiebre tifoidea` |
-| Factores de riesgo | `factores de riesgo coronavirus`, `factores de riesgo de fiebre tifoidea` |
-| Diagnostico | `diagnosticar`, `diagnosticar coronavirus`, `diagnosticar fiebre tifoidea` |
-| Por sintomas | `tengo fiebre`, `tengo dolor abdominal`, `tengo tos seca`, `tengo fiebre y tos_seca` |
-| Signos vitales | `mi temperatura es 39.2` |
+Las consultas de informacion utilizan `findall/3` para recolectar todos los hechos coincidentes de la enfermedad solicitada y regresarlos ordenados en forma de lista legible.
+
+#### Busqueda Inversa por 1, 2 o 3 Sintomas
+
+El sistema permite que el usuario indique directamente que siente sin conocer la enfermedad, mostrando el porcentaje de coincidencia calculado por `porcentaje_sintomas/3` (sobre 21 sintomas de Coronavirus y 19 de Fiebre Tifoidea):
+
+- **Un sintoma:** `buscar_por_sintoma/2` busca con `findall/3` en `sintoma_de/2` todas las enfermedades que comparten ese sintoma. Gracias a `normalizar_sintomas_entrada/2`, soporta frases compuestas como `tengo dolor de cabeza`, `tengo tos seca` o `tengo perdida de olfato` incluso combinadas.
+- **Dos o tres sintomas:** `coincidencias_sintomas/3` cuenta de forma recursiva cuantos de los sintomas ingresados coinciden con Coronavirus y cuantos con Fiebre Tifoidea. Segun el conteo y porcentaje en `buscar_dos_sintomas/3` y `buscar_tres_sintomas/4`, el sistema indica cual enfermedad tiene mayor coincidencia o si hay empate para sugerir el cuestionario.
+
+#### Evaluacion de Signos Vitales (Temperatura Corporal)
+
+El predicado `evaluar_temperatura/2` recibe un valor numerico y lo clasifica segun rangos clinicos mediante condicionales y corte logico:
+
+| Rango en grados C | Clasificacion clinica | Recomendacion generada |
+| :--- | :--- | :--- |
+| Menor o igual a 37.0 | Nivel normal | Rango normal de 36.0 a 37.0 C |
+| 37.1 a 38.0 | Febricula | Mantenerse en observacion |
+| 38.1 a 38.4 | Fiebre leve | Hidratarse y monitorear sintomas |
+| 38.5 a 38.9 | Fiebre moderada | Consultar a un medico |
+| Mayor o igual a 39.0 | Fiebre alta | Valoracion medica prioritaria |
+
+#### Cuestionario Interactivo de Diagnostico
+
+Al escribir `diagnosticar`, se ejecuta `iniciar_diagnostico/1`, que realiza 10 preguntas cerradas (`si` o `no`) sobre fiebre, sintomas respiratorios, perdida de olfato/gusto, dificultad para respirar, congestion/fatiga, contacto con caso confirmado, dolor abdominal, molestias gastrointestinales, manchas rosadas/fiebre alta continua y consumo de agua o comida en la calle. Cada respuesta afirmativa (`1`) aporta segun el peso clinico en `calcular_puntaje/12`:
+
+- `CovidPts is P1 + (P2 * 2) + (P3 * 3) + (P4 * 2) + P5 + (P6 * 2)` (maximo 11 pts)
+- `TifPts is P1 + (P7 * 2) + (P8 * 2) + (P9 * 3) + (P10 * 2)` (maximo 10 pts)
+
+Con esos puntajes, `generar_veredicto/3` compara si alguna enfermedad alcanza el umbral de 4 puntos (`>= 4`) y supera a la otra, si ambas alcanzan 4 puntos (posible cuadro mixto) o si los sintomas son insuficientes. Ademas, `diagnosticar_especifico/2` evalua de forma directa 6 criterios clave (umbral `>= 3`) cuando el usuario pide `diagnosticar coronavirus` o `diagnosticar fiebre tifoidea`.
+
+---
+
+### 3.3 Submodulo del Arbol Familiar
+
+El arbol genealogico esta integrado directamente en `eliza.pl` con los hechos de la familia materna y paterna, agrupados por predicado (`madre_de/2`, `padre_de/2`, `esposos/2`, `hombre/1` y `mujer/1`) para evitar advertencias de compilacion.
+
+#### Reglas Logicas Implementadas
+
+A partir de los hechos basicos de paternidad, maternidad y genero, se deducen las relaciones familiares:
+
+- `progenitor_de(X, Y)`: verdadero si `X` es padre o madre de `Y`.
+- `hijo_de(X, Y)` y `hija_de(X, Y)`: combinan `progenitor_de(Y, X)` con `hombre(X)` o `mujer(X)`.
+- `hermanos(X, Y)`, `hermano_de(X, Y)` y `hermana_de(X, Y)`: comparten al menos un progenitor y verifican `X \= Y`.
+- `abuelo_de(X, Y)` y `abuela_de(X, Y)`: padre o madre de un progenitor de `Y`.
+- `nieto_de(X, Y)` y `nieta_de(X, Y)`: relacion inversa respecto a los abuelos.
+- `tio_de(X, Y)` y `tia_de(X, Y)`: hermano o hermana de un progenitor de `Y`, o conyuge (`conyuge_de/2`) de un tio/tia.
+- `sobrino_de(X, Y)` y `sobrina_de(X, Y)`: hijo o hija de un hermano de `Y` (directo o por matrimonio).
+- `primo_de(X, Y)` y `prima_de(X, Y)`: hijos de progenitores que son hermanos entre si.
+- `esposo_de(X, Y)` y `esposa_de(X, Y)`: obtenidos del hecho `esposos/2` (`conyuge_de/2`) y el genero correspondiente.
+- `bisabuelo_de/2`, `bisabuela_de/2`, `bisnieto_de/2`, `bisnieta_de/2` y parentescos politicos (`suegro_de/2`, `suegra_de/2`, `yerno_de/2`, `nuera_de/2`, `cunado_de/2`, `cunada_de/2`).
+
+#### Conexion con Eliza mediante Banderas
+
+Para no duplicar reglas en `replace0/5` por cada tipo de parentesco, se creo el mapeo `relacion_familiar/3`, que traduce palabras como `papa`, `mama`, `hijo`, `hermanos`, `tio`, `primo`, `abuelo`, `bisabuelo`, `nietos`, `sobrinos`, `esposo`, `suegro`, `yerno`, `nuera` o `cunado` hacia su regla logica. Con esto bastan dos banderas:
+
+1. `flagFamQuien`: atiende preguntas abiertas como `quien es papa de rafael_hijo` o `quienes son los hermanos de angel`. Usa `findall/3` seguido de `sort/2` para eliminar duplicados cuando dos hermanos comparten ambos padres.
+2. `flagFamEs`: atiende preguntas de verificacion directa como `rafael_padre es papa de rafael_hijo`, respondiendo si se cumple o no segun la base de hechos.
+
+---
+
+## 5. Manual de Uso y Pruebas en Consola
+
+### 5.1 Requisitos e Inicio del Programa
+
+1. Contar con SWI-Prolog instalado (version 8.0 o superior).
+2. Abrir una terminal en la carpeta del proyecto (`Trabajo23 - Proyecto`).
+3. Cargar el archivo ejecutando:
+
+```text
+swipl -s eliza.pl
+```
+
+4. Iniciar el agente conversacional escribiendo:
+
+```text
+?- eliza.
+```
+
+Las consultas deben escribirse en minusculas y sin punto al final (los nombres compuestos en familiares usan guion bajo, por ejemplo `rafael_hijo`, mientras los sintomas compuestos pueden escribirse con espacios o guion bajo, por ejemplo `tos seca` o `tos_seca`). Para salir en cualquier momento, escribir `adios`.
+
+### 5.2 Tabla de Comandos Disponibles
+
+| Categoria | Formato de consulta | Ejemplo real |
+| :--- | :--- | :--- |
+| Ayuda general | ayuda | ayuda |
+| Catalogo | que enfermedades conoces | que enfermedades conoces |
+| Sintomas | sintomas de [enfermedad] | sintomas de coronavirus |
+| Prevencion | prevencion de [enfermedad] | prevencion de fiebre tifoidea |
+| Tratamiento | tratamiento de [enfermedad] | tratamiento de tifoidea |
+| Especialistas | especialista de [enfermedad] | especialista de coronavirus |
+| Medicamentos | medicamentos de [enfermedad] | medicamentos de fiebre tifoidea |
+| Riesgos | factores de riesgo [enfermedad] | factores de riesgo coronavirus |
+| Busqueda 1 sintoma | tengo [sintoma] | tengo dolor_abdominal |
+| Busqueda 2 sintomas | tengo [s1] y [s2] | tengo fiebre y dolor_abdominal |
+| Busqueda 3 sintomas | tengo [s1] , [s2] y [s3] | tengo fiebre , tos_seca y cansancio |
+| Temperatura | mi temperatura es [valor] | mi temperatura es 38.6 |
+| Diagnostico general | diagnosticar | diagnosticar |
+| Diagnostico dirigido | diagnosticar [enfermedad] | diagnosticar coronavirus |
+| Consulta familiar | quien es [relacion] de [persona] | quien es tio de luis |
+| Consulta plural familiar | quienes son [rel] de [persona] | quienes son las hijas de noe |
+| Verificacion familiar | [persona1] es [relacion] de [persona2] | rafael_padre es papa de rafael_hijo |
+| Salida | adios | adios |
+
 
 ---
 
