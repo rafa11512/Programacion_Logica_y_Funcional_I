@@ -47,9 +47,6 @@ Entrada del usuario (readln -> lista de atomos en minusculas)
    eliza(Input) ----------> Si escribe adios o Adios -> termina sesion
          |
          v
- normalizar_sintomas_entrada/2 -> Convierte sintomas compuestos a atomos
-         |
-         v
    template/3 + match/2 --> Busca el primer patron que coincida de arriba a abajo
          |
          v
@@ -91,7 +88,7 @@ Las consultas de informacion utilizan `findall/3` para recolectar todos los hech
 
 El sistema permite que el usuario indique directamente que siente sin conocer la enfermedad, mostrando el porcentaje de coincidencia calculado por `porcentaje_sintomas/3` (sobre 21 sintomas de Coronavirus y 19 de Fiebre Tifoidea):
 
-- **Un sintoma:** `buscar_por_sintoma/2` busca con `findall/3` en `sintoma_de/2` todas las enfermedades que comparten ese sintoma. Gracias a `normalizar_sintomas_entrada/2`, soporta frases compuestas como `tengo dolor de cabeza`, `tengo tos seca` o `tengo perdida de olfato` incluso combinadas.
+- **Un sintoma:** `buscar_por_sintoma/2` busca con `findall/3` en `sintoma_de/2` todas las enfermedades que comparten ese sintoma. Tambien soporta frases compuestas individuales como `tengo dolor de cabeza`, `tengo tos seca` o `tengo perdida de olfato` (y con guion bajo al combinar varios sintomas).
 - **Dos o tres sintomas:** `coincidencias_sintomas/3` cuenta de forma recursiva cuantos de los sintomas ingresados coinciden con Coronavirus y cuantos con Fiebre Tifoidea. Segun el conteo y porcentaje en `buscar_dos_sintomas/3` y `buscar_tres_sintomas/4`, el sistema indica cual enfermedad tiene mayor coincidencia o si hay empate para sugerir el cuestionario.
 
 #### Evaluacion de Signos Vitales (Temperatura Corporal)
@@ -163,7 +160,7 @@ swipl -s eliza.pl
 ?- eliza.
 ```
 
-Las consultas deben escribirse en minusculas y sin punto al final (los nombres compuestos en familiares usan guion bajo, por ejemplo `rafael_hijo`, mientras los sintomas compuestos pueden escribirse con espacios o guion bajo, por ejemplo `tos seca` o `tos_seca`). Para salir en cualquier momento, escribir `adios`.
+Las consultas deben escribirse en minusculas y sin punto al final (los nombres compuestos con espacios en sintomas o familiares usan guion bajo cuando corresponden al atomo exacto, por ejemplo `dolor_abdominal` o `rafael_hijo`). Para salir en cualquier momento, escribir `adios`.
 
 ### 5.2 Tabla de Comandos Disponibles
 

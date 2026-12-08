@@ -32,44 +32,12 @@ eliza(Input) :- (Input == ['Adios'] ; Input == ['Adios', '.'] ; Input == [adios]
 
 % Bucle conversacional
 eliza(Input) :-
-	normalizar_sintomas_entrada(Input, InputNorm),
 	template(Stim, Resp, IndStim), %busca un template que coincida con la entrada del usuario
-	match(Stim, InputNorm), %verifica con match si la entrada del usuario coincide con el template
-	replace0(IndStim, InputNorm, 0, Resp, R), %trasnforma la respuesta con replace0|
+	match(Stim, Input), %verifica con match si la entrada del usuario coincide con el template
+	replace0(IndStim, Input, 0, Resp, R), %trasnforma la respuesta con replace0|
 	escribir_respuesta(R), %la imprime de manera legible
 	writeln(''),readln(Input1),
 	eliza(Input1), !.  % y vuelve a llamarse con la entrada del usuario
-
-% Normaliza sintomas escritos en varias palabras (ej. "tos seca" -> "tos_seca")
-sintoma_compuesto([dificultad, para, respirar], dificultad_respiratoria).
-sintoma_compuesto([opresion, en, el, pecho], opresion_pecho).
-sintoma_compuesto([dolor, de, cabeza], dolor_cabeza).
-sintoma_compuesto([dolor, de, garganta], dolor_garganta).
-sintoma_compuesto([dolor, de, cuerpo], dolor_cuerpo).
-sintoma_compuesto([dolor, de, estomago], dolor_abdominal).
-sintoma_compuesto([perdida, de, olfato], perdida_olfato).
-sintoma_compuesto([perdida, del, olfato], perdida_olfato).
-sintoma_compuesto([perdida, de, gusto], perdida_gusto).
-sintoma_compuesto([perdida, del, gusto], perdida_gusto).
-sintoma_compuesto([perdida, de, apetito], perdida_apetito).
-sintoma_compuesto([perdida, de, peso], perdida_peso).
-sintoma_compuesto([tos, seca], tos_seca).
-sintoma_compuesto([dolor, abdominal], dolor_abdominal).
-sintoma_compuesto([dolor, muscular], dolor_muscular).
-sintoma_compuesto([congestion, nasal], congestion_nasal).
-sintoma_compuesto([opresion, pecho], opresion_pecho).
-sintoma_compuesto([malestar, general], malestar_general).
-sintoma_compuesto([fiebre, alta], fiebre_alta).
-sintoma_compuesto([manchas, rosadas], manchas_rosadas).
-sintoma_compuesto([lengua, blanca], lengua_blanca).
-
-normalizar_sintomas_entrada([], []).
-normalizar_sintomas_entrada(Lista, [Atom|RestoNorm]) :-
-	sintoma_compuesto(Patron, Atom),
-	append(Patron, Resto, Lista), !,
-	normalizar_sintomas_entrada(Resto, RestoNorm).
-normalizar_sintomas_entrada([H|T], [H|TNorm]) :-
-	normalizar_sintomas_entrada(T, TNorm).
 
 % Imprime la respuesta de manera legible respetando saltos de linea
 escribir_respuesta([]) :- nl.
@@ -93,6 +61,34 @@ escribir_respuesta([H|T]) :- write(H), write(' '), escribir_respuesta(T).
 
 % 1. TEMPLATES
 %==============================================================================================================================================
+ayuda_texto([
+	'------------------- Guia de uso de Eliza (Sistema Experto Medico) -------------------', '\n',
+	'[Enfermedades cubiertas: Coronavirus / Fiebre Tifoidea]', '\n',
+	'- "diagnosticar"                     : Cuestionario interactivo general (10 preguntas)', '\n',
+	'- "diagnosticar [enfermedad]"        : Diagnostico especifico (6 preguntas, ej. diagnosticar coronavirus)', '\n',
+	'- "que es [enfermedad]"              : Definicion breve de coronavirus o fiebre tifoidea', '\n',
+	'- "sintomas de [enfermedad]"         : Lista los sintomas caracteristicos', '\n',
+	'- "prevencion de [enfermedad]"       : Medidas para evitar el contagio', '\n',
+	'- "tratamiento de [enfermedad]"      : Cuidados y recomendaciones medicas', '\n',
+	'- "especialista de [enfermedad]"     : Medicos especialistas que atienden el caso', '\n',
+	'- "especialista si tengo [sintoma]"  : Medico recomendado segun un sintoma', '\n',
+	'- "medicamentos de [enfermedad]"     : Farmacos y medicinas sugeridas', '\n',
+	'- "que medicina tomo si tengo [s]"   : Medicamentos sugeridos segun un sintoma', '\n',
+	'- "factores de riesgo [enfermedad]"  : Grupos vulnerables y alertas clinicas', '\n',
+	'- "tengo [enfermedad]"               : Orientacion si ya sabes tu padecimiento', '\n',
+	'- "tengo [sintoma]"                  : Analisis con 1 sintoma y % de coincidencia', '\n',
+	'- "tengo [s1] y [s2]"                : Analisis con 2 sintomas y % de coincidencia', '\n',
+	'- "tengo [s1] , [s2] y [s3]"         : Analisis con 3 sintomas y % de coincidencia', '\n',
+	'- "mi temperatura es [valor]"        : Evalua el nivel de fiebre (ej. mi temperatura es 38.8)', '\n\n',
+
+	'---------- Consultas del Arbol Familiar ----------', '\n',
+	'- "quien es papa de [persona]"       : Padre/madre/hijo/hermano/tio/primo/abuelo/bisabuelo/nieto/sobrino/esposo/suegro/cunado/yerno/nuera', '\n',
+	'- "quienes son hermanos de [persona]": Lista familiares (ej. angel, rafael_hijo, luis)', '\n',
+	'- "[persona1] es [rel] de [persona2]": Verifica si existe parentesco (ej. rafael_padre es papa de angel)', '\n',
+	'- "adios"                           : Salir del sistema', '\n',
+	'---------------------------------------------------------------------------------------------------'
+]).
+
 % ---------------- TEMPLATES BASE DE ELIZA (SALUDOS Y CONVERSACION) ----------------
 template([hola, mi, nombre, es, s(_)], ['Hola', 0, ', en que te puedo ayudar hoy?'], [4]).
 template([buendia, mi, nombre, es, s(_)], ['Buen dia', 0, ', en que te puedo ayudar?'], [4]).
@@ -137,34 +133,6 @@ template([puedo, tomar, antibioticos], ['No tomes antibioticos sin receta. Por e
 template([ayuda], R, []) :- ayuda_texto(R).
 template([guia], R, []) :- ayuda_texto(R).
 template(['?'], R, []) :- ayuda_texto(R).
-
-ayuda_texto([
-	'------------------- Guia de uso de Eliza (Sistema Experto Medico) -------------------', '\n',
-	'[Enfermedades cubiertas: Coronavirus / Fiebre Tifoidea]', '\n',
-	'- "diagnosticar"                     : Cuestionario interactivo general (10 preguntas)', '\n',
-	'- "diagnosticar [enfermedad]"        : Diagnostico especifico (6 preguntas, ej. diagnosticar coronavirus)', '\n',
-	'- "que es [enfermedad]"              : Definicion breve de coronavirus o fiebre tifoidea', '\n',
-	'- "sintomas de [enfermedad]"         : Lista los sintomas caracteristicos', '\n',
-	'- "prevencion de [enfermedad]"       : Medidas para evitar el contagio', '\n',
-	'- "tratamiento de [enfermedad]"      : Cuidados y recomendaciones medicas', '\n',
-	'- "especialista de [enfermedad]"     : Medicos especialistas que atienden el caso', '\n',
-	'- "especialista si tengo [sintoma]"  : Medico recomendado segun un sintoma', '\n',
-	'- "medicamentos de [enfermedad]"     : Farmacos y medicinas sugeridas', '\n',
-	'- "que medicina tomo si tengo [s]"   : Medicamentos sugeridos segun un sintoma', '\n',
-	'- "factores de riesgo [enfermedad]"  : Grupos vulnerables y alertas clinicas', '\n',
-	'- "tengo [enfermedad]"               : Orientacion si ya sabes tu padecimiento', '\n',
-	'- "tengo [sintoma]"                  : Analisis con 1 sintoma y % de coincidencia', '\n',
-	'- "tengo [s1] y [s2]"                : Analisis con 2 sintomas y % de coincidencia', '\n',
-	'- "tengo [s1] , [s2] y [s3]"         : Analisis con 3 sintomas y % de coincidencia', '\n',
-	'- "mi temperatura es [valor]"        : Evalua el nivel de fiebre (ej. mi temperatura es 38.8)', '\n\n',
-
-	'---------- Consultas del Arbol Familiar ----------', '\n',
-	'- "quien es papa de [persona]"       : Padre/madre/hijo/hermano/tio/primo/abuelo/bisabuelo/nieto/sobrino/esposo/suegro/cunado/yerno/nuera', '\n',
-	'- "quienes son hermanos de [persona]": Lista familiares (ej. angel, rafael_hijo, luis)', '\n',
-	'- "[persona1] es [rel] de [persona2]": Verifica si existe parentesco (ej. rafael_padre es papa de angel)', '\n',
-	'- "adios"                           : Salir del sistema', '\n',
-	'---------------------------------------------------------------------------------------------------'
-]).
 
 % ---------------- TEMPLATES DEL SISTEMA EXPERTO MEDICO ----------------
 % Listado general de enfermedades
